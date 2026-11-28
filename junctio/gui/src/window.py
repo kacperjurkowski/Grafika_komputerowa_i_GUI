@@ -23,8 +23,7 @@ class MainWindow(QMainWindow):
     def __init__(self, backend):
         super().__init__()
         screen = QApplication.primaryScreen().availableGeometry()
-        self.resize(int(screen.width()* 0.85), int(screen.height() * 0.85))
-        self.setWindowIcon(QIcon("./junctio/gui/images/icons/Juntio_Icon.svg"))
+        self.resize(int(screen.width()), int(screen.height()))
         self.setMinimumSize(1000, 640)
         self.move(screen.center() - self.rect().center())
         self.session = Session(backend)
@@ -70,7 +69,7 @@ class MainWindow(QMainWindow):
     def _sync(self):
         d = self.session.doc
         self.sidebar.set_file(d.name, self.session.doc_status())
-        self.setWindowTitle(f"{d.name}{' *' if d.dirty else ''} - Junctio - symulator skrzyżowań")
+        self.setWindowTitle(f"{d.name}{' *' if d.dirty else ''} - Junctio")
         self.files.refresh()
 
     # --- ostatnie pliki ---

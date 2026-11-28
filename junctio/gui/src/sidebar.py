@@ -2,6 +2,8 @@
 
 # importy z pakietów standardowych
 
+from pathlib import Path
+
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout,
@@ -13,6 +15,33 @@ from assets.theme import icons
 from ui_common import label
 
 ICONS = icons.ICONS
+
+# gui/src/sidebar.py  ->  gui/images/icons/
+ICON_DIR = Path(__file__).resolve().parent.parent / "images" / "icons"
+
+_WARNED = set()
+
+
+def icon_path(key, fallback=None):
+    """Zwraca absolutną ścieżkę do ikony albo None.
+
+    Wartość z ICONS może być ścieżką względną (zależną od katalogu roboczego), dlatego szukamy pliku
+    po samej nazwie w ICON_DIR. `fallback` to nazwa pliku używana, gdy klucza nie ma w ICONS.
+    Inline SVG (wartość zaczynająca się od "<") nie jest tu obsługiwany – zwracamy None.
+    """
+    val = ICONS.get(key) or fallback
+    if not val:
+        return None
+    val = str(val)
+    if val.lstrip().startswith("<"):
+        return None
+    for candidate in (ICON_DIR / Path(val).name, Path(val)):
+        if candidate.is_file():
+            return str(candidate)
+    if val not in _WARNED:  # ostrzegamy raz na plik, żeby nie zalewać konsoli
+        _WARNED.add(val)
+        print(f"[Junctio] Nie znaleziono ikony '{key}': {val} (szukano w {ICON_DIR})")
+    return None
 
 
 """Pojedyncza pozycja panelu bocznego (ikona + tekst + opcjonalna wartość po prawej)."""
@@ -31,20 +60,15 @@ class NavItem(QPushButton):
         lay.setContentsMargins(12, 0, 12, 0)
         lay.setSpacing(12)
 
-        # Przywrócenie osobnej etykiety na ikonę, aby nie nachodziła na tekst
+        # Osobna etykieta na ikonę, aby nie nachodziła na tekst
         self.ico = QLabel()
         self.ico.setFixedSize(20, 20)
         self.ico.setScaledContents(True)
 
-        if icon_key in ICONS:
-            # Sprawdzamy czy w ICONS jest ścieżka (string) czy surowy kod SVG
-            val = ICONS[icon_key]
-            if val.startswith("<"):
-                # Jeśli to SVG w tekście, możemy użyć QIcon / pixmap lub pominąć w tym uproszczeniu,
-                # ale standardowo w icons.py masz ścieżki do plików.
-                pass
-            else:
-                self.ico.setPixmap(QPixmap(val))
+        path = icon_path(icon_key)
+        if path:
+            # QIcon renderuje SVG od razu w docelowym rozmiarze (ostrzej niż skalowanie QPixmap)
+            self.ico.setPixmap(QIcon(path).pixmap(QSize(20, 20)))
 
         self.txt, self.val = QLabel(text), label(value or "", "muted")
         self.txt.setObjectName("navText")
@@ -62,12 +86,12 @@ class NavItem(QPushButton):
     def compact(self, on):
         self.txt.setVisible(not on)
         self.val.setVisible(not on and bool(self.val.text()))
-        self.ico.setVisible(True) # ikonę można zostawić widoczną w trybie kompaktowym
+        self.ico.setVisible(True)  # ikonę zostawiamy widoczną w trybie kompaktowym
 
     def set_active(self, active):
-            self.txt.setProperty("active", active)
-            self.txt.style().unpolish(self.txt)
-            self.txt.style().polish(self.txt)
+        self.txt.setProperty("active", active)
+        self.txt.style().unpolish(self.txt)
+        self.txt.style().polish(self.txt)
 
 """Pełny pasek boczny z grupami zakładek """
 
@@ -84,20 +108,20 @@ class Sidebar(QWidget):
 
         head = QHBoxLayout()
         head.setSpacing(12)
-        
+
         self.logo = QLabel()
-        if "logo" in ICONS:
-            self.logo.setPixmap(QPixmap(ICONS["logo"]))
+        logo_path = icon_path("logo")
+        if logo_path:
+            self.logo.setPixmap(QPixmap(logo_path))
 
         self.brand = label("Junctio", "brand")
-        tb = QToolButton()
+
+        # przycisk zwijania/rozwijania panelu; klucz "panel" z ICONS, a gdy go brak – plik Zwijacz.svg
+        self.toggle_btn = tb = QToolButton()
         tb.setObjectName("toggle")
-        
-        if "panel" in ICONS:
-            val = ICONS["panel"]
-            if not val.startswith("<"):
-                tb.setIcon(QIcon(val))
-        
+        toggle_path = icon_path("panel", fallback="Zwijacz.svg")
+        if toggle_path:
+            tb.setIcon(QIcon(toggle_path))
         tb.setIconSize(QSize(22, 22))
         tb.setFixedSize(34, 34)
         tb.setCursor(Qt.PointingHandCursor)
@@ -164,8 +188,9 @@ class Sidebar(QWidget):
         bl.setContentsMargins(0, 0, 0, 0)
         fi = QLabel()
         fi.setFixedSize(42, 42)
-        if "file" in ICONS and not ICONS["file"].startswith("<"):
-            fi.setPixmap(QPixmap(ICONS["file"]))
+        file_path = icon_path("file")
+        if file_path:
+            fi.setPixmap(QPixmap(file_path))
         fi.setAlignment(Qt.AlignCenter)
         bl.addWidget(fi)
         self.fname, self.fstat = label("", "small"), label("", "small")
@@ -189,7 +214,6 @@ class Sidebar(QWidget):
 
     def set_current(self, idx):
         self.group.button(idx).setChecked(True)
-
 
     def set_file(self, name, status):
         self.fname.setText(name)
