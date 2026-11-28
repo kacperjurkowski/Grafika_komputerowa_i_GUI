@@ -10,11 +10,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from junctio.model import Projekt
 from .eksport_sumo import PlikiSumo, eksportuj_do_sumo, zbuduj_siec, BladEksportu
 from .fazy import Problem, ProgramSwiatel, ma_bledy, sprawdz_program, zapisz_tll
 from .skrzyzowanie_sumo import SkrzyzowanieSumo, wczytaj_skrzyzowanie
+
+if TYPE_CHECKING:  # model tylko do podpowiedzi typów
+    from junctio.model import Projekt
 
 
 @dataclass
