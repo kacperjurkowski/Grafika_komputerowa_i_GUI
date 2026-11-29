@@ -149,9 +149,13 @@ class EditorPage(QWidget):
 """ Okno modelowania sygnalizacji - fazy świateł, kontrolki sterowania i zegar """
 
 class PhasesPage(QWidget):
+    TIME_COLUMNS = {2: ("duration_s", False), 3: ("yellow_s", True), 4: ("all_red_s", True)}
+
     def __init__(self, session):
         super().__init__()
         self.session, self._busy, self._phases, self._nodes = session, False, [], None
+        """ Możliwości modułu sterowania: kolumny żółtego i „wszystkich czerwonych” oraz lista warunkowych. """
+        self._yar, self._cond = session.c.supports_yellow_all_red, session.c.supports_conditional
         avail = session.c.available
         v = _page_layout(self, "Fazy świateł",
                          "Moduł sterowania skrzyżowaniem nie jest podłączony – ta strona czeka na jego implementację.",
@@ -177,31 +181,31 @@ class PhasesPage(QWidget):
 
         body = QHBoxLayout()
         body.setSpacing(16)
-        self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["Lp.", "Nazwa fazy", "Czas [s]"])
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels(["Lp.", "Nazwa fazy", "Zielone [s]", "Żółte [s]", "Wszystkie czerwone [s]"])
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         hh = self.table.horizontalHeader()
-        hh.setSectionResizeMode(0, QHeaderView.Fixed)
         hh.setSectionResizeMode(1, QHeaderView.Stretch)
-        hh.setSectionResizeMode(2, QHeaderView.Fixed)
-        self.table.setColumnWidth(0, 50)
-        self.table.setColumnWidth(2, 110)
+        for col, width in ((0, 50), (2, 110), (3, 110), (4, 190)):   # kolumny czasów: zielone, żółte, wszystkie czerwone
+            hh.setSectionResizeMode(col, QHeaderView.Fixed)
+            self.table.setColumnWidth(col, width)
+        self.table.setColumnHidden(3, not self._yar)
+        self.table.setColumnHidden(4, not self._yar)
         self.table.itemChanged.connect(self._cell_edited)
         self.table.currentCellChanged.connect(lambda *_: self._fill_moves())
         body.addWidget(self.table, 3)
 
-        side = QFrame()
-        side.setObjectName("panel")
-        side.setMinimumWidth(280)
-        sv = QVBoxLayout(side)
-        sv.setContentsMargins(16, 16, 16, 16)
-        sv.addWidget(label("Zielone w wybranej fazie", "h"))
-        self.moves = QListWidget()
-        self.moves.itemChanged.connect(self._moves_edited)
-        sv.addWidget(self.moves)
-        body.addWidget(side, 2)
+        """ Dwie listy kierunków wybranej fazy: zielone i warunkowe (kierunek jest w jednej albo w drugiej). """
+
+        lists = QVBoxLayout()
+        lists.setSpacing(16)
+        self.moves = self._direction_panel(lists, "Kierunki zielone w wybranej fazie")
+        self.cond = self._direction_panel(lists, "Kierunki warunkowe w wybranej fazie" if self._cond
+                                          else "Kierunki warunkowe (wyznacza moduł Sterowania)")
+        self.cond.setEnabled(self._cond)
+        body.addLayout(lists, 2)
         v.addLayout(body, 1)
 
         self.cycle = label("", "h")
@@ -210,6 +214,20 @@ class PhasesPage(QWidget):
         session.phases_changed.connect(self._on_change)
         session.scene_changed.connect(self._on_change)
         self.refresh()
+
+    def _direction_panel(self, layout, title):
+        """ Dodaje do layoutu panel z tytułem i listą kierunków z polami wyboru; zwraca listę. """
+        panel = QFrame()
+        panel.setObjectName("panel")
+        panel.setMinimumWidth(280)
+        pv = QVBoxLayout(panel)
+        pv.setContentsMargins(16, 16, 16, 16)
+        pv.addWidget(label(title, "h"))
+        lst = QListWidget()
+        lst.itemChanged.connect(self._moves_edited)
+        pv.addWidget(lst)
+        layout.addWidget(panel, 1)
+        return lst
 
     def _on_change(self):
         if self.isVisible():
@@ -240,31 +258,35 @@ class PhasesPage(QWidget):
         self._busy, self._phases = True, phases
         self.table.setRowCount(len(phases))
         for i, ph in enumerate(phases):
-            for col, text in enumerate((str(i + 1), ph.name, f"{ph.duration_s:g}")):
+            czas = lambda v: "–" if v is None else f"{v:g}"
+            for col, text in enumerate((str(i + 1), ph.name, czas(ph.duration_s), czas(ph.yellow_s), czas(ph.all_red_s))):
                 it = QTableWidgetItem(text)
                 if col == 0:
                     it.setFlags(it.flags() & ~Qt.ItemIsEditable)
                 self.table.setItem(i, col, it)
         if phases:
             self.table.setCurrentCell(min(row, len(phases) - 1), 1)
-        self.cycle.setText(f"Czas cyklu: {sum(p.duration_s for p in phases):g} s")
+        self.cycle.setText(f"{'Czas cyklu' if self._yar else 'Suma czasów zielonych'}: {sum(p.total_s for p in phases):g} s")
         self._busy = False
         self._fill_moves()
 
     def _fill_moves(self):
+        """ Wypełnia obie listy kierunków dla zaznaczonej fazy (zielone i warunkowe). """
         if self._busy:
             return
         self._busy = True
         self.moves.clear()
+        self.cond.clear()
         nid, row = self.combo.currentData(), self.table.currentRow()
         if nid and 0 <= row < len(self._phases):
             ph = self._phases[row]
             for m in self.session.movements(nid):
-                it = QListWidgetItem(m.label)
-                it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
-                it.setCheckState(Qt.Checked if m.id in ph.movements else Qt.Unchecked)
-                it.setData(Qt.UserRole, m.id)
-                self.moves.addItem(it)
+                for lst, chosen in ((self.moves, ph.movements), (self.cond, ph.conditional or []))[:2 if self._cond else 1]:
+                    it = QListWidgetItem(m.label)
+                    it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+                    it.setCheckState(Qt.Checked if m.id in chosen else Qt.Unchecked)
+                    it.setData(Qt.UserRole, m.id)
+                    lst.addItem(it)
         self._busy = False
 
     def _current(self):
@@ -279,25 +301,44 @@ class PhasesPage(QWidget):
             return
         ph = self._phases[item.row()]
         if item.column() == 1:
-            self.session.update_phase(nid, ph.id, name=item.text().strip())
+            if not self.session.update_phase(nid, ph.id, name=item.text().strip()):
+                self._fill()    # moduł odrzucił zmianę (np. powtórzona nazwa) – wracamy do poprzedniej wartości
             return
+        field, minimum_ok = self.TIME_COLUMNS[item.column()]
         try:
             value = float(item.text().replace(",", "."))
-            if value <= 0:
+            if value < 0 or (value == 0 and not minimum_ok):
                 raise ValueError
         except ValueError:
-            self.session.error.emit("Czas fazy musi być liczbą większą od zera.")
+            self.session.error.emit("Czas zielonego musi być liczbą większą od zera." if not minimum_ok
+                                    else "Czas musi być liczbą nie mniejszą od zera.")
             self._fill()
             return
-        self.session.update_phase(nid, ph.id, duration_s=value)
+        if not self.session.update_phase(nid, ph.id, **{field: value}):
+            self._fill()
 
-    def _moves_edited(self, _item):
+    @staticmethod
+    def _checked(lst):
+        """ Identyfikatory zaznaczonych kierunków z listy. """
+        return [lst.item(i).data(Qt.UserRole) for i in range(lst.count()) if lst.item(i).checkState() == Qt.Checked]
+
+    def _moves_edited(self, item):
+        """ Zmiana zaznaczenia kierunku: kierunek jest zielony albo warunkowy (nigdy oba); wysyła obie listy do sterowania. """
         nid, ph = self._current()
         if self._busy or ph is None:
             return
-        ids = [self.moves.item(i).data(Qt.UserRole) for i in range(self.moves.count())
-               if self.moves.item(i).checkState() == Qt.Checked]
-        self.session.update_phase(nid, ph.id, movements=ids)
+        if self._cond and item.checkState() == Qt.Checked:
+            other = self.cond if item.listWidget() is self.moves else self.moves
+            self._busy = True
+            for i in range(other.count()):
+                if other.item(i).data(Qt.UserRole) == item.data(Qt.UserRole):
+                    other.item(i).setCheckState(Qt.Unchecked)
+            self._busy = False
+        fields = {"movements": self._checked(self.moves)}
+        if self._cond:      # warunkowe wysyłamy tylko wtedy, gdy moduł pozwala je wybierać
+            fields["conditional"] = self._checked(self.cond)
+        if not self.session.update_phase(nid, ph.id, **fields):
+            self._fill_moves()
 
     def _add(self):
         nid = self.combo.currentData()

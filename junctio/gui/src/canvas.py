@@ -116,20 +116,20 @@ class Canvas(QWidget):
             self._road(p, r)
         for a in sc.areas:
             if len(a) > 2:
-                p.fillPath(self._path(a, True), QColor(COLORS.get("HELPER_TEXT"))) # potrzeba dodatkowego koloru?
+                p.fillPath(self._path(a, True), QColor(COLORS.get("HELPER_TEXT")))
         for n in sc.nodes:
             self._node(p, n)
         if self.mode == "view":
             for h in self.session.heads:
                 p.setPen(QPen(QColor(COLORS.get("PANEL")), 1.5))
-                p.setBrush(QColor(COLORS.get("car")))          # potrzeba nowego koloru?
+                p.setBrush(QColor(COLORS.get("car")))          
                 p.drawEllipse(self.pt(h.x, h.y), 5, 5)
             for v in self.session.vehicles:
                 self._vehicle(p, v)
         if self.tool == "road" and self.start:
             a = next((n for n in sc.nodes if n.id == self.start), None)
             if a:
-                p.setPen(QPen(QColor(COLORS.get("bus")), 2, Qt.DashLine))           # potrzeba nowego koloru?
+                p.setPen(QPen(QColor(COLORS.get("bus")), 2, Qt.DashLine))           
                 p.drawLine(self.pt(a.x, a.y), self.cur)
         p.setBrush(Qt.NoBrush)
         p.setPen(QColor(COLORS.get("HELPER_TEXT")))
@@ -159,10 +159,10 @@ class Canvas(QWidget):
         sel = self.mode == "edit" and self.session.selection == ElementRef(ROAD, r.id)
 
         # rysowanie pasa drogi
-        base = QColor(COLORS.get("HELPER_TEXT")) # nowy kolor do obszaru roboczego?
+        base = QColor(COLORS.get("HELPER_TEXT"))
 
         if len(r.surface) > 2:
-            p.setPen(QPen(QColor(COLORS.get("car")), 3) if sel else QPen(Qt.NoPen))         # nowy kolor na zaznaczenie?
+            p.setPen(QPen(QColor(COLORS.get("car")), 3) if sel else QPen(Qt.NoPen))         
             p.setBrush(base)
             p.drawPath(self._path(r.surface, True))
             p.setBrush(Qt.NoBrush)
@@ -175,7 +175,7 @@ class Canvas(QWidget):
         elif len(r.center_line) > 1:  # moduł podał tylko oś drogi – rysujemy ją jako grubą linię
             path = self._path(r.center_line)
             if sel:
-                p.setPen(QPen(QColor(COLORS.get("car")), 8, Qt.SolidLine, Qt.FlatCap, Qt.RoundJoin))        # nowy kolor na zaznaczenie?
+                p.setPen(QPen(QColor(COLORS.get("car")), 8, Qt.SolidLine, Qt.FlatCap, Qt.RoundJoin))        
                 p.drawPath(path)
             p.setPen(QPen(base, 4, Qt.SolidLine, Qt.FlatCap, Qt.RoundJoin))
             p.drawPath(path)
@@ -202,7 +202,7 @@ class Canvas(QWidget):
         p.rotate(-math.degrees(v.heading))  # oś Y ekranu jest odwrócona względem świata
         length, width = max(5.0, v.length * self.s), max(3.0, v.width * self.s)
         p.setPen(QPen(QColor(COLORS.get("PANEL")), 1))
-        p.setBrush(QColor(v.color or COLORS.get("car")))                                    # tu wrocic
+        p.setBrush(QColor(v.color or COLORS.get("car")))                                    
         p.drawRoundedRect(QRectF(-length / 2, -width / 2, length, width), 2, 2)
         p.restore()
 
