@@ -1,12 +1,14 @@
 from dataclasses import dataclass, field
 from typing import List
 
+
 @dataclass
 class Wezel:
     id: str
     x: float  # metry, oś Y w górę
     y: float
     rodzaj: str = "brak"  # "brak", "swiatla", "pierwszenstwo", "stop", "stop_wszystkie"
+
 
 @dataclass
 class Droga:
@@ -18,6 +20,7 @@ class Droga:
     pasy_powrot: int = 1
     predkosc_kmh: int = 50
     glowna: bool = False
+
 
 @dataclass
 class Projekt:

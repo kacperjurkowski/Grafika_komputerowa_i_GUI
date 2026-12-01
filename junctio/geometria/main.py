@@ -1,253 +1,77 @@
 import sys
-import uuid
 import math
 from enum import Enum, auto
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Optional, Tuple
 
 from PySide6.QtWidgets import QApplication, QMainWindow, QGraphicsScene, QGraphicsView
 from PySide6.QtCore import Qt, QPointF
-from PySide6.QtGui import QPen, QColor, QBrush, QPainterPath
+from PySide6.QtGui import QPen, QBrush, QPainterPath
 
-# ==============================================================================
-# 1. KONFIGURACJA I STYLE
-# ==============================================================================
-
-class Config:
-    """Fizyczne parametry konfiguracyjne aplikacji."""
-    SNAP_RADIUS_METERS: float = 15.0
-    MIN_DRAG_DISTANCE: float = 2.0
-    MIN_CURVE_DEVIATION: float = 5.0
-    LANE_WIDTH_PX: float = 8.0
-    NODE_RADIUS: float = 6.0
-
-
-class Style:
-    """Definicje kolorów i stylów graficznych interfejsu."""
-    ROAD_BASE = QColor("#2E3138")
-    ROAD_EDGE = QColor("#525864")
-    ROAD_DIVIDER = QColor("#FFFFFF")
-    
-    NODE_MARKER = QColor("#FF2E8A")
-    NODE_BORDER = QColor("#FFFFFF")
-    
-    PREVIEW_LINE = QColor("#00C2FF")
-    PREVIEW_HANDLE = QColor("#FFD000")
-    
-    SNAP_FILL = QColor(0, 255, 102, 30)
-    SNAP_BORDER = QColor("#00FF66")
-    
-    BG_WINDOW = "#1E1E24"
-    BG_SCENE = QColor("#1A1A1E")
-    GRID_LINE = QColor("#2B2E33")
-    AXIS_LINE = QColor("#3F444E")
-
-
-class ZLayer:
-    """Wartości z-index ustalające kolejność renderowania elementów."""
-    ROAD_EDGE: int = 1
-    ROAD_BASE: int = 2
-    ROAD_DIVIDER: int = 3
-    NODE: int = 100
+try:
+    from model import Wezel, Projekt
+    from config import Config, Style, GeometryUtils
+    from adapter import GeometryPort
+except ImportError:
+    from .model import Wezel, Projekt
+    from .config import Config, Style, GeometryUtils
+    from .adapter import GeometryPort
 
 
 # ==============================================================================
-# 2. MODELE DOMENOWE
-# ==============================================================================
-
-@dataclass
-class Point2D:
-    """Reprezentuje punkt w dwuwymiarowym układzie współrzędnych."""
-    x: float
-    y: float
-
-
-@dataclass
-class Node:
-    """Węzeł reprezentujący punkt łączeniowy w sieci drogowej."""
-    id: str
-    position: Point2D
-
-
-@dataclass
-class Road:
-    """Odcinek drogi zawierający informacje o pasach i geometrii."""
-    id: str
-    source_id: str
-    target_id: str
-    control_points: List[Point2D] = field(default_factory=list)
-    lanes_forward: int = 1
-    lanes_backward: int = 1
-
-    @property
-    def total_lanes(self) -> int:
-        """Zwraca całkowitą liczbę pasów ruchu."""
-        return self.lanes_forward + self.lanes_backward
-
-
-class Project:
-    """Główny kontener przechowujący stan symulacji i struktury danych."""
-    def __init__(self) -> None:
-        self.nodes: Dict[str, Node] = {}
-        self.roads: Dict[str, Road] = {}
-
-
-# ==============================================================================
-# 3. METODY POMOCNICZE
-# ==============================================================================
-
-class GeometryUtils:
-    """Statyczne metody do obliczeń geometrycznych i przestrzennych."""
-    
-    @staticmethod
-    def distance(p1: QPointF, p2: QPointF) -> float:
-        """Oblicza odległość euklidesową między dwoma punktami."""
-        return math.hypot(p2.x() - p1.x(), p2.y() - p1.y())
-
-    @staticmethod
-    def point_to_line_distance(point: QPointF, line_start: QPointF, line_end: QPointF) -> float:
-        """Oblicza najkrótszą odległość punktu od prostej wyznaczonej przez dwa inne punkty."""
-        line_length = GeometryUtils.distance(line_start, line_end)
-        if line_length == 0:
-            return GeometryUtils.distance(point, line_start)
-        
-        numerator = abs(
-            (line_end.y() - line_start.y()) * point.x() - 
-            (line_end.x() - line_start.x()) * point.y() + 
-            line_end.x() * line_start.y() - 
-            line_end.y() * line_start.x()
-        )
-        return numerator / line_length
-
-
-# ==============================================================================
-# 4. WIDOK I KONTROLER
+# 1. WIDOK I KONTROLER
 # ==============================================================================
 
 class DrawingState(Enum):
-    """Fazy maszyny stanów określające aktualny tryb rysowania drogi."""
+    """Fazy maszyny stanów określające aktualny tryb pracy edytora."""
     IDLE = auto()
     DRAGGING_TARGET = auto()
-    ADJUSTING_CURVE = auto()
+    ADJUSTING_CURVE_1 = auto()
+    ADJUSTING_CURVE_2 = auto()
+    MOVING_NODE = auto()
 
 
 class RoadEditorView(QGraphicsView):
-    """Główny widok graficzny obsługujący renderowanie i interakcję użytkownika."""
-    
-    def __init__(self, scene: QGraphicsScene, project: Project, parent: Optional[QMainWindow] = None) -> None:
-        super().__init__(scene, parent)
-        self.project = project
-        
+    """Główny widok graficzny obsługujący interakcję użytkownika za pośrednictwem GeometryPort."""
+
+    def __init__(self, adapter: GeometryPort, parent: Optional[QMainWindow] = None) -> None:
+        """Inicjalizuje widok edytora powiązany z adapterem geometrii."""
+        super().__init__(adapter.scene, parent)
+        self.adapter = adapter
+
         self.setRenderHint(self.renderHints().Antialiasing)
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
 
         self._state: DrawingState = DrawingState.IDLE
-        self._start_node: Optional[Node] = None
-        self._end_node: Optional[Node] = None
-        self._is_start_node_temp: bool = False
+        self._start_node: Optional[Wezel] = None
+        self._end_node: Optional[Wezel] = None
+        self._temp_start_pos: Optional[Tuple[float, float]] = None
+        self._moving_node_id: Optional[str] = None
         self._press_pos: Optional[Tuple[float, float]] = None
+
+        self._ctrl_point_1: Optional[Tuple[float, float]] = None
+        self._ctrl_point_1_scene: Optional[QPointF] = None
 
         self._preview_path_item = None
         self._preview_handle_item = None
-        self._snap_highlight_item = None  
-        self._rendered_items: List = []
-        self._rendered_markers: Dict[str, any] = {}
+        self._preview_c1_item = None
+        self._snap_highlight_item = None
 
-    def _screen_to_world(self, screen_pos: QPointF) -> Tuple[float, float]:
-        """Konwertuje współrzędne ekranowe na układ kartezjański (odwrócenie osi Y)."""
-        return screen_pos.x(), -screen_pos.y()
+    def keyPressEvent(self, event) -> None:
+        """Obsługuje skróty klawiszowe (Esc anuluje akcję, Delete usuwa wskazany obiekt)."""
+        if event.key() == Qt.Key_Escape:
+            self._cancel_drawing()
+        elif event.key() == Qt.Key_Delete and self._state == DrawingState.IDLE:
+            cursor_scene = self.mapToScene(self.mapFromGlobal(self.cursor().pos()))
+            wx, wy = self.adapter.screen_to_world(cursor_scene)
+            hit = self.adapter.hit_test(wx, wy)
+            if hit:
+                self.adapter.delete(hit["id"])
 
-    def _world_to_screen(self, point: Point2D) -> QPointF:
-        """Konwertuje współrzędne układu kartezjańskiego na ekranowe."""
-        return QPointF(point.x, -point.y)
-
-    def _find_node_near(self, world_x: float, world_y: float) -> Optional[Node]:
-        """Zwraca węzeł znajdujący się w promieniu przyciągania (snapping)."""
-        for node in self.project.nodes.values():
-            if math.hypot(node.position.x - world_x, node.position.y - world_y) <= Config.SNAP_RADIUS_METERS:
-                return node
-        return None
-
-    def _create_temp_node(self, world_x: float, world_y: float) -> Node:
-        """Tworzy i zwraca nową instancję węzła (bez zapisu do głównego stanu projektu)."""
-        return Node(id=f"w_{uuid.uuid4().hex[:8]}", position=Point2D(round(world_x, 2), round(world_y, 2)))
-
-    def _redraw_scene(self) -> None:
-        """Odświeża widok poprzez usunięcie obecnych elementów i ponowne wyrenderowanie całości."""
-        self._clear_rendered_items()
-
-        for road in self.project.roads.values():
-            n1 = self.project.nodes.get(road.source_id)
-            n2 = self.project.nodes.get(road.target_id)
-            if not n1 or not n2: 
-                continue
-            self._draw_road(road, n1, n2)
-
-        self._update_node_visibility()
-
-    def _clear_rendered_items(self) -> None:
-        """Usuwa wyrenderowane obiekty z silnika Qt i pamięci."""
-        for item in self._rendered_items:
-            self.scene().removeItem(item)
-        self._rendered_items.clear()
-        self._rendered_markers.clear()
-
-    def _draw_road(self, road: Road, source: Node, target: Node) -> None:
-        """Buduje wielowarstwową reprezentację graficzną jezdni."""
-        p1 = self._world_to_screen(source.position)
-        p2 = self._world_to_screen(target.position)
-        
-        path = QPainterPath(p1)
-
-        if road.control_points:
-            ctrl_pt = self._world_to_screen(road.control_points[0])
-            path.quadTo(ctrl_pt, p2)
-        else:
-            path.lineTo(p2)
-
-        width_px = road.total_lanes * Config.LANE_WIDTH_PX
-
-        edge_pen = QPen(Style.ROAD_EDGE, width_px + 4.0, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
-        edge_item = self.scene().addPath(path, edge_pen)
-        edge_item.setZValue(ZLayer.ROAD_EDGE)
-        self._rendered_items.append(edge_item)
-        
-        base_pen = QPen(Style.ROAD_BASE, width_px, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
-        base_item = self.scene().addPath(path, base_pen)
-        base_item.setZValue(ZLayer.ROAD_BASE)
-        self._rendered_items.append(base_item)
-
-        divider_pen = QPen(Style.ROAD_DIVIDER, 1.5, Qt.DashLine, Qt.FlatCap, Qt.RoundJoin)
-        divider_item = self.scene().addPath(path, divider_pen)
-        divider_item.setZValue(ZLayer.ROAD_DIVIDER)
-        self._rendered_items.append(divider_item)
-
-    def _update_node_visibility(self) -> None:
-        """Zarządza widocznością węzłów (ukrywa węzły wewnętrzne o liczbie połączeń >= 2)."""
-        connections: Dict[str, int] = {node_id: 0 for node_id in self.project.nodes}
-        for road in self.project.roads.values():
-            connections[road.source_id] += 1
-            connections[road.target_id] += 1
-            
-        for node_id, node in self.project.nodes.items():
-            if connections.get(node_id, 0) < 2:
-                self._draw_node_marker(node)
-
-    def _draw_node_marker(self, node: Node) -> None:
-        """Rysuje graficzną reprezentację (znacznik) węzła."""
-        pt = self._world_to_screen(node.position)
-        r = Config.NODE_RADIUS
-        marker = self.scene().addEllipse(
-            pt.x() - r, pt.y() - r, r * 2, r * 2, 
-            QPen(Style.NODE_BORDER, 1.5), QBrush(Style.NODE_MARKER)
-        )
-        marker.setZValue(ZLayer.NODE)
-        self._rendered_markers[node.id] = marker
-        self._rendered_items.append(marker)
+        super().keyPressEvent(event)
 
     def mousePressEvent(self, event) -> None:
-        """Kieruje obsługę wciśnięcia przycisku myszy na podstawie bieżącego stanu i typu przycisku."""
+        """Kieruje obsługę wciśnięcia przycisku myszy na podstawie bieżącego stanu."""
         if event.button() == Qt.RightButton:
             self._cancel_drawing()
             return super().mousePressEvent(event)
@@ -256,70 +80,109 @@ class RoadEditorView(QGraphicsView):
             return super().mousePressEvent(event)
 
         scene_pos = self.mapToScene(event.pos())
-        wx, wy = self._screen_to_world(scene_pos)
+        wx, wy = self.adapter.screen_to_world(scene_pos)
+
+        if self._state == DrawingState.IDLE and (event.modifiers() & Qt.ControlModifier):
+            hit = self.adapter.hit_test(wx, wy)
+            if hit and hit["type"] == "node":
+                self._moving_node_id = hit["id"]
+                self._state = DrawingState.MOVING_NODE
+                return super().mousePressEvent(event)
 
         if self._state == DrawingState.IDLE:
             self._handle_press_idle(wx, wy)
-        elif self._state == DrawingState.ADJUSTING_CURVE:
-            self._handle_press_adjusting(scene_pos, wx, wy)
-            
+        elif self._state == DrawingState.ADJUSTING_CURVE_1:
+            self._handle_press_curve_1(scene_pos, wx, wy)
+        elif self._state == DrawingState.ADJUSTING_CURVE_2:
+            self._handle_press_curve_2(scene_pos, wx, wy)
+
         super().mousePressEvent(event)
 
     def _handle_press_idle(self, wx: float, wy: float) -> None:
-        """Inicjalizuje proces rysowania nowej drogi po kliknięciu wolnego obszaru (Faza 1)."""
-        existing_node = self._find_node_near(wx, wy)
+        """Inicjalizuje proces rysowania nowej drogi po kliknięciu obszaru roboczego (Faza 1)."""
+        existing_node = self.adapter.find_node_near(wx, wy)
         if existing_node:
             self._start_node = existing_node
-            self._is_start_node_temp = False
+            self._temp_start_pos = None
         else:
-            self._start_node = self._create_temp_node(wx, wy)
-            self._is_start_node_temp = True
-        
+            self._start_node = None
+            self._temp_start_pos = (round(wx, 2), round(wy, 2))
+
         self._state = DrawingState.DRAGGING_TARGET
         self._press_pos = (wx, wy)
-        
-        self._preview_path_item = self.scene().addPath(QPainterPath(), QPen(Style.PREVIEW_LINE, 2, Qt.DashLine))
-        self._preview_handle_item = self.scene().addPath(QPainterPath(), QPen(Style.PREVIEW_HANDLE, 1.5, Qt.DotLine))
 
-    def _handle_press_adjusting(self, scene_pos: QPointF, wx: float, wy: float) -> None:
-        """Finalizuje ustalanie kształtu drogi i zapisuje nową drogę do struktury projektu (Faza 3)."""
-        p0 = self._world_to_screen(self._start_node.position)
-        p2 = self._world_to_screen(self._end_node.position)
-        
-        ctrl_points: List[Point2D] = []
-        deviation = GeometryUtils.point_to_line_distance(scene_pos, p0, p2)
-        
-        if deviation > Config.MIN_CURVE_DEVIATION:
-            ctrl_points.append(Point2D(round(wx, 2), round(wy, 2)))
-
-        new_road = Road(
-            id=f"r_{uuid.uuid4().hex[:8]}",
-            source_id=self._start_node.id,
-            target_id=self._end_node.id,
-            control_points=ctrl_points
+        self._preview_path_item = self.scene().addPath(
+            QPainterPath(), QPen(Style.PREVIEW_LINE, 2, Qt.DashLine)
         )
-        self.project.roads[new_road.id] = new_road
-        self._cancel_drawing() 
+        self._preview_handle_item = self.scene().addPath(
+            QPainterPath(), QPen(Style.PREVIEW_HANDLE, 1.5, Qt.DotLine)
+        )
+
+    def _handle_press_curve_1(self, scene_pos: QPointF, wx: float, wy: float) -> None:
+        """Zatwierdza pierwszy punkt kontrolny krzywej Béziera 3. stopnia (Faza 3)."""
+        self._ctrl_point_1 = (round(wx, 2), round(wy, 2))
+        self._ctrl_point_1_scene = scene_pos
+
+        r = Config.HANDLE_RADIUS
+        self._preview_c1_item = self.scene().addEllipse(
+            scene_pos.x() - r,
+            scene_pos.y() - r,
+            r * 2,
+            r * 2,
+            QPen(Style.PREVIEW_HANDLE, 1.5),
+            QBrush(Style.PREVIEW_HANDLE),
+        )
+        self._state = DrawingState.ADJUSTING_CURVE_2
+
+    def _handle_press_curve_2(self, scene_pos: QPointF, wx: float, wy: float) -> None:
+        """Zatwierdza drugi punkt kontrolny i zapisuje drogę w Droga.ksztalt (Faza 4)."""
+        p0 = self.adapter.world_to_screen(self._start_node.x, self._start_node.y)
+        p3 = self.adapter.world_to_screen(self._end_node.x, self._end_node.y)
+
+        d1 = GeometryUtils.point_to_line_distance(self._ctrl_point_1_scene, p0, p3)
+        d2 = GeometryUtils.point_to_line_distance(scene_pos, p0, p3)
+
+        if d1 <= Config.MIN_CURVE_DEVIATION and d2 <= Config.MIN_CURVE_DEVIATION:
+            ksztalt = []
+        else:
+            ksztalt = [self._ctrl_point_1, (round(wx, 2), round(wy, 2))]
+
+        self.adapter.add_road(
+            od=self._start_node.id,
+            do=self._end_node.id,
+            ksztalt=ksztalt,
+        )
+        self._cancel_drawing()
 
     def mouseMoveEvent(self, event) -> None:
         """Obsługuje przesuwanie wskaźnika myszy z uwzględnieniem aktualnego stanu."""
         scene_pos = self.mapToScene(event.pos())
-        wx, wy = self._screen_to_world(scene_pos)
+        wx, wy = self.adapter.screen_to_world(scene_pos)
 
-        if self._state == DrawingState.DRAGGING_TARGET and self._preview_path_item:
+        if self._state == DrawingState.MOVING_NODE and self._moving_node_id:
+            self.adapter.move_node(self._moving_node_id, wx, wy)
+        elif self._state == DrawingState.DRAGGING_TARGET and self._preview_path_item:
             self._handle_move_dragging(scene_pos, wx, wy)
-        elif self._state == DrawingState.ADJUSTING_CURVE and self._preview_path_item:
-            self._handle_move_adjusting(scene_pos)
+        elif self._state == DrawingState.ADJUSTING_CURVE_1 and self._preview_path_item:
+            self._handle_move_curve_1(scene_pos)
+        elif self._state == DrawingState.ADJUSTING_CURVE_2 and self._preview_path_item:
+            self._handle_move_curve_2(scene_pos)
 
         super().mouseMoveEvent(event)
 
+    def _get_start_screen_point(self) -> QPointF:
+        """Zwraca pozycję startową rysowanej drogi we współrzędnych sceny."""
+        if self._start_node is not None:
+            return self.adapter.world_to_screen(self._start_node.x, self._start_node.y)
+        return self.adapter.world_to_screen(*self._temp_start_pos)
+
     def _handle_move_dragging(self, scene_pos: QPointF, wx: float, wy: float) -> None:
-        """Aktualizuje podgląd rysowanej drogi podczas jej wyznaczania (Faza 2)."""
-        start_pt = self._world_to_screen(self._start_node.position)
-        target_node = self._find_node_near(wx, wy)
+        """Aktualizuje podgląd odcinka podczas wyznaczania punktu docelowego (Faza 2)."""
+        start_pt = self._get_start_screen_point()
+        target_node = self.adapter.find_node_near(wx, wy)
 
         if target_node and target_node != self._start_node:
-            end_pt = self._world_to_screen(target_node.position)
+            end_pt = self.adapter.world_to_screen(target_node.x, target_node.y)
             self._show_snap_highlight(end_pt)
         else:
             end_pt = scene_pos
@@ -330,52 +193,72 @@ class RoadEditorView(QGraphicsView):
         self._preview_path_item.setPath(path)
         self._preview_handle_item.setPath(QPainterPath())
 
-    def _handle_move_adjusting(self, scene_pos: QPointF) -> None:
-        """Aktualizuje kształt krzywej podglądu, używając wskaźnika jako punktu kontrolnego."""
+    def _handle_move_curve_1(self, scene_pos: QPointF) -> None:
+        """Aktualizuje podgląd krzywej Béziera 3. stopnia podczas ustawiania pierwszego uchwytu."""
         self._hide_snap_highlight()
-        
-        p0 = self._world_to_screen(self._start_node.position)
-        p2 = self._world_to_screen(self._end_node.position)
-        
+
+        p0 = self.adapter.world_to_screen(self._start_node.x, self._start_node.y)
+        p3 = self.adapter.world_to_screen(self._end_node.x, self._end_node.y)
+
         path = QPainterPath(p0)
-        path.quadTo(scene_pos, p2)
+        path.cubicTo(scene_pos, scene_pos, p3)
         self._preview_path_item.setPath(path)
 
         handle_path = QPainterPath(p0)
         handle_path.lineTo(scene_pos)
-        handle_path.lineTo(p2)
+        handle_path.lineTo(p3)
+        self._preview_handle_item.setPath(handle_path)
+
+    def _handle_move_curve_2(self, scene_pos: QPointF) -> None:
+        """Aktualizuje podgląd krzywej Béziera 3. stopnia podczas ustawiania drugiego uchwytu."""
+        p0 = self.adapter.world_to_screen(self._start_node.x, self._start_node.y)
+        p3 = self.adapter.world_to_screen(self._end_node.x, self._end_node.y)
+        c1 = self._ctrl_point_1_scene
+
+        path = QPainterPath(p0)
+        path.cubicTo(c1, scene_pos, p3)
+        self._preview_path_item.setPath(path)
+
+        handle_path = QPainterPath(p0)
+        handle_path.lineTo(c1)
+        handle_path.lineTo(scene_pos)
+        handle_path.lineTo(p3)
         self._preview_handle_item.setPath(handle_path)
 
     def mouseReleaseEvent(self, event) -> None:
-        """Obsługuje zwolnienie lewego przycisku myszy w stanie przyciągania węzła."""
-        if event.button() == Qt.LeftButton and self._state == DrawingState.DRAGGING_TARGET:
-            scene_pos = self.mapToScene(event.pos())
-            wx, wy = self._screen_to_world(scene_pos)
-            self._handle_release_dragging(wx, wy)
+        """Obsługuje zwolnienie lewego przycisku myszy w stanie przyciągania lub przesuwania węzła."""
+        if event.button() == Qt.LeftButton:
+            if self._state == DrawingState.MOVING_NODE:
+                self._moving_node_id = None
+                self._state = DrawingState.IDLE
+            elif self._state == DrawingState.DRAGGING_TARGET:
+                scene_pos = self.mapToScene(event.pos())
+                wx, wy = self.adapter.screen_to_world(scene_pos)
+                self._handle_release_dragging(wx, wy)
 
         super().mouseReleaseEvent(event)
 
     def _handle_release_dragging(self, wx: float, wy: float) -> None:
-        """Przetwarza ustalone położenie nowego węzła lub rejestruje przejście w tryb wyginania krzywej."""
+        """Zatwierdza węzły skrajne drogi i przechodzi w tryb wyginania krzywej 3. stopnia."""
         drag_distance = math.hypot(wx - self._press_pos[0], wy - self._press_pos[1])
 
         if drag_distance < Config.MIN_DRAG_DISTANCE:
-            if self._is_start_node_temp and self._start_node.id not in self.project.nodes:
-                self.project.nodes[self._start_node.id] = self._start_node
+            if self._start_node is None and self._temp_start_pos is not None:
+                self.adapter.add_node(*self._temp_start_pos)
             self._cancel_drawing()
             return
 
-        if self._is_start_node_temp and self._start_node.id not in self.project.nodes:
-            self.project.nodes[self._start_node.id] = self._start_node
+        if self._start_node is None and self._temp_start_pos is not None:
+            self._start_node = self.adapter.add_node(*self._temp_start_pos)
 
-        existing_node = self._find_node_near(wx, wy)
-        if existing_node:
+        existing_node = self.adapter.find_node_near(wx, wy)
+        if existing_node and existing_node.id != self._start_node.id:
             self._end_node = existing_node
         else:
-            self._end_node = self._create_temp_node(wx, wy)
-            self.project.nodes[self._end_node.id] = self._end_node
-        
-        self._state = DrawingState.ADJUSTING_CURVE
+            self._end_node = self.adapter.add_node(wx, wy)
+
+        self._hide_snap_highlight()
+        self._state = DrawingState.ADJUSTING_CURVE_1
 
     def _cancel_drawing(self) -> None:
         """Przerywa bieżącą akcję, czyści pomocnicze elementy interfejsu i resetuje maszynę stanów."""
@@ -385,23 +268,34 @@ class RoadEditorView(QGraphicsView):
         if self._preview_handle_item:
             self.scene().removeItem(self._preview_handle_item)
             self._preview_handle_item = None
-            
+        if self._preview_c1_item:
+            self.scene().removeItem(self._preview_c1_item)
+            self._preview_c1_item = None
+
         self._hide_snap_highlight()
-        
+
         self._state = DrawingState.IDLE
         self._start_node = None
         self._end_node = None
+        self._temp_start_pos = None
+        self._moving_node_id = None
         self._press_pos = None
-        
-        self._redraw_scene()
+        self._ctrl_point_1 = None
+        self._ctrl_point_1_scene = None
+
+        self.adapter.redraw()
 
     def _show_snap_highlight(self, pt: QPointF) -> None:
         """Wyświetla lub aktualizuje graficzne wyróżnienie magnetycznego przyciągania do węzła."""
         r = Config.SNAP_RADIUS_METERS
         if not self._snap_highlight_item:
             self._snap_highlight_item = self.scene().addEllipse(
-                pt.x() - r, pt.y() - r, r * 2, r * 2,
-                QPen(Style.SNAP_BORDER, 1.5, Qt.DashLine), QBrush(Style.SNAP_FILL)
+                pt.x() - r,
+                pt.y() - r,
+                r * 2,
+                r * 2,
+                QPen(Style.SNAP_BORDER, 1.5, Qt.DashLine),
+                QBrush(Style.SNAP_FILL),
             )
         else:
             self._snap_highlight_item.setRect(pt.x() - r, pt.y() - r, r * 2, r * 2)
@@ -414,23 +308,25 @@ class RoadEditorView(QGraphicsView):
 
 
 # ==============================================================================
-# 5. ENTRY POINT APLIKACJI
+# 2. ENTRY POINT APLIKACJI
 # ==============================================================================
 
 class MainWindow(QMainWindow):
-    """Główne okno aplikacji integrujące widok edytora i infrastrukturę Qt."""
-    
+    """Główne okno aplikacji integrujące model projektu, adapter GeometryPort i widok."""
+
     def __init__(self) -> None:
+        """Inicjalizuje główne okno, scenę oraz adapter geometrii."""
         super().__init__()
         self.setWindowTitle("Intersection Simulator - Professional Road Editor")
         self.resize(1100, 750)
 
-        self.project = Project()
+        self.projekt = Projekt()
 
         self.scene = QGraphicsScene(self)
         self.scene.setSceneRect(-1000, -1000, 2000, 2000)
 
-        self.editor_view = RoadEditorView(self.scene, self.project, self)
+        self.geometry_port = GeometryPort(self.projekt, self.scene)
+        self.editor_view = RoadEditorView(self.geometry_port, self)
         self.setCentralWidget(self.editor_view)
 
         self._initialize_grid()
@@ -449,10 +345,10 @@ class MainWindow(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    
+
     window = MainWindow()
     window.setStyleSheet(f"QMainWindow {{ background-color: {Style.BG_WINDOW}; }}")
     window.scene.setBackgroundBrush(QBrush(Style.BG_SCENE))
-    
+
     window.show()
     sys.exit(app.exec())
