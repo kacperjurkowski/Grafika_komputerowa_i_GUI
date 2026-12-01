@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-11-07T18:56:46.368365+01:00 by Eclipse SUMO netconvert 1.28.0
+<netconvertConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/netconvertConfiguration.xsd">
+
+    <input>
+        <node-files value="intersection.nod.xml"/>
+        <edge-files value="intersection.edg.xml"/>
+    </input>
+
+    <output>
+        <output-file value="intersection.net.xml"/>
+    </output>
+
+    <processing>
+        <offset.disable-normalization value="true"/>
+    </processing>
+
+    <junctions>
+        <no-turnarounds value="true"/>
+    </junctions>
+
+</netconvertConfiguration>
+-->
+
+<net version="1.20" junctionCornerDetail="5" limitTurnSpeed="5.50" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
+
+    <location netOffset="0.00,0.00" convBoundary="-100.00,-100.00,100.00,0.00" origBoundary="-100.00,-100.00,100.00,0.00" projParameter="!"/>
+
+    <edge id=":center_0" function="internal">
+        <lane id=":center_0_0" index="0" speed="13.89" length="14.40" shape="7.20,1.60 -7.20,1.60"/>
+    </edge>
+    <edge id=":center_1" function="internal">
+        <lane id=":center_1_0" index="0" speed="8.00" length="4.07" shape="7.20,1.60 3.35,1.05 3.20,0.96"/>
+    </edge>
+    <edge id=":center_6" function="internal">
+        <lane id=":center_6_0" index="0" speed="8.00" length="10.13" shape="3.20,0.96 0.60,-0.60 -1.05,-3.35 -1.60,-7.20"/>
+    </edge>
+    <edge id=":center_2" function="internal">
+        <lane id=":center_2_0" index="0" speed="6.51" length="9.03" shape="1.60,-7.20 1.95,-4.75 3.00,-3.00 4.75,-1.95 7.20,-1.60"/>
+    </edge>
+    <edge id=":center_3" function="internal">
+        <lane id=":center_3_0" index="0" speed="8.00" length="14.19" shape="1.60,-7.20 1.05,-3.35 -0.60,-0.60 -3.35,1.05 -7.20,1.60"/>
+    </edge>
+    <edge id=":center_4" function="internal">
+        <lane id=":center_4_0" index="0" speed="6.51" length="9.03" shape="-7.20,-1.60 -4.75,-1.95 -3.00,-3.00 -1.95,-4.75 -1.60,-7.20"/>
+    </edge>
+    <edge id=":center_5" function="internal">
+        <lane id=":center_5_0" index="0" speed="13.89" length="14.40" shape="-7.20,-1.60 7.20,-1.60"/>
+    </edge>
+
+    <edge id="bottom_center" from="bottom" to="center" priority="-1">
+        <lane id="bottom_center_0" index="0" speed="13.89" length="92.80" shape="1.60,-100.00 1.60,-7.20"/>
+    </edge>
+    <edge id="center_bottom" from="center" to="bottom" priority="-1">
+        <lane id="center_bottom_0" index="0" speed="13.89" length="92.80" shape="-1.60,-7.20 -1.60,-100.00"/>
+    </edge>
+    <edge id="center_left" from="center" to="left" priority="-1">
+        <lane id="center_left_0" index="0" speed="13.89" length="92.80" shape="-7.20,1.60 -100.00,1.60"/>
+    </edge>
+    <edge id="center_right" from="center" to="right" priority="-1">
+        <lane id="center_right_0" index="0" speed="13.89" length="92.80" shape="7.20,-1.60 100.00,-1.60"/>
+    </edge>
+    <edge id="left_center" from="left" to="center" priority="-1">
+        <lane id="left_center_0" index="0" speed="13.89" length="92.80" shape="-100.00,-1.60 -7.20,-1.60"/>
+    </edge>
+    <edge id="right_center" from="right" to="center" priority="-1">
+        <lane id="right_center_0" index="0" speed="13.89" length="92.80" shape="100.00,1.60 7.20,1.60"/>
+    </edge>
+
+    <junction id="bottom" type="dead_end" x="0.00" y="-100.00" incLanes="center_bottom_0" intLanes="" shape="0.00,-100.00 -3.20,-100.00 0.00,-100.00"/>
+    <junction id="center" type="priority" x="0.00" y="0.00" incLanes="right_center_0 bottom_center_0 left_center_0" intLanes=":center_0_0 :center_6_0 :center_2_0 :center_3_0 :center_4_0 :center_5_0" shape="7.20,3.20 7.20,-3.20 4.98,-3.64 4.20,-4.20 3.64,-4.98 3.31,-5.98 3.20,-7.20 -3.20,-7.20 -3.64,-4.98 -4.20,-4.20 -4.98,-3.64 -5.98,-3.31 -7.20,-3.20 -7.20,3.20">
+        <request index="0" response="000000" foes="001000" cont="0"/>
+        <request index="1" response="110000" foes="111000" cont="1"/>
+        <request index="2" response="100000" foes="100000" cont="0"/>
+        <request index="3" response="100011" foes="100011" cont="0"/>
+        <request index="4" response="000000" foes="000010" cont="0"/>
+        <request index="5" response="000000" foes="001110" cont="0"/>
+    </junction>
+    <junction id="left" type="dead_end" x="-100.00" y="0.00" incLanes="center_left_0" intLanes="" shape="-100.00,0.00 -100.00,3.20 -100.00,0.00"/>
+    <junction id="right" type="dead_end" x="100.00" y="0.00" incLanes="center_right_0" intLanes="" shape="100.00,0.00 100.00,-3.20 100.00,0.00"/>
+
+    <junction id=":center_6_0" type="internal" x="3.20" y="0.96" incLanes=":center_1_0 left_center_0" intLanes=":center_3_0 :center_4_0 :center_5_0"/>
+
+    <connection from="bottom_center" to="center_right" fromLane="0" toLane="0" via=":center_2_0" dir="r" state="m"/>
+    <connection from="bottom_center" to="center_left" fromLane="0" toLane="0" via=":center_3_0" dir="l" state="m"/>
+    <connection from="left_center" to="center_bottom" fromLane="0" toLane="0" via=":center_4_0" dir="r" state="M"/>
+    <connection from="left_center" to="center_right" fromLane="0" toLane="0" via=":center_5_0" dir="s" state="M"/>
+    <connection from="right_center" to="center_left" fromLane="0" toLane="0" via=":center_0_0" dir="s" state="M"/>
+    <connection from="right_center" to="center_bottom" fromLane="0" toLane="0" via=":center_1_0" dir="l" state="m"/>
+
+    <connection from=":center_0" to="center_left" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":center_1" to="center_bottom" fromLane="0" toLane="0" via=":center_6_0" dir="l" state="m"/>
+    <connection from=":center_6" to="center_bottom" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":center_2" to="center_right" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":center_3" to="center_left" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":center_4" to="center_bottom" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":center_5" to="center_right" fromLane="0" toLane="0" dir="s" state="M"/>
+
+</net>
