@@ -12,5 +12,5 @@ ICONS = {
     "lang"      : "./junctio/gui/images/icons/Jezyk.svg",
     "help"      : "./junctio/gui/images/icons/Pomoc.svg",
     "file"      : "./junctio/gui/images/icons/Plik.svg",
-    "panel"     : "./junctio/gui/images/icons/Plik.svg",
+    "panel"     : "./junctio/gui/images/icons/Zwijacz.svg",
 }

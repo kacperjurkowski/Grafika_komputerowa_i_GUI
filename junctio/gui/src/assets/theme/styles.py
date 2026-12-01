@@ -25,7 +25,7 @@ QFrame#card                 { background: $APP_BACKGROUND; border-radius: 10px; 
 QFrame#fileicon             { background: $PANEL; border-radius: 10px; }
 
 QPushButton#nav                             { background: transparent; border: none; border-radius: 8px; text-align: left; }
-QPushButton#nav:hover                       { background: $APP_BACKGROUND; }
+QPushButton#nav:hover                       { background: $PANEL; }
 QPushButton#nav:checked                     { color: $MAIN_TEXT; background: $ACTIVE_POS; }
 QLabel#navText[active="true"]               { color: $MAIN_TEXT; background: $ACTIVE_POS; font-weight: 500;}
 QPushButton#nav QLabel                      { color: $HELPER_TEXT; font-family: "$FONT_REGULAR"; font-weight: 400; }

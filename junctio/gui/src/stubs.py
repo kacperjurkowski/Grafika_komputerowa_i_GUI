@@ -54,5 +54,6 @@ class NullControl(ControlPort):
     def phases(self, node_id): return []
     def add_phase(self, node_id): pass
     def remove_phase(self, node_id, phase_id): pass
-    def update_phase(self, node_id, phase_id, name=None, duration_s=None, movements=None): pass
+    def update_phase(self, node_id, phase_id, name=None, duration_s=None, movements=None,
+                     yellow_s=None, all_red_s=None, conditional=None): pass
     def signal_heads(self): return []

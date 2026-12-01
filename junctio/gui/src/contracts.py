@@ -180,15 +180,33 @@ class MovementView:
     id: str
     label: str
 
-""" Dane o ruchu w danej fazie świateł do wyświetlenia """
+""" Faza cyklu świateł do wyświetlenia (które pola są wypełnione, zależy od możliwości modułu Sterowania). """
 @dataclass
 class PhaseView:
+    """
+    Faza cyklu świateł.
+
+    Zawsze: id, name, duration_s (czas zielonego [s]) i movements (id ruchów z zielonym światłem).
+    Opcjonalnie – None oznacza, że moduł tego nie obsługuje (patrz ControlPort.supports_*):
+    yellow_s, all_red_s oraz conditional (id ruchów warunkowych; ruch jest w fazie zielony albo
+    warunkowy, nigdy oba naraz).
+
+    Kolejność pierwszych czterech pól jest częścią kontraktu: moduły tworzą PhaseView(id, nazwa, czas, ruchy).
+    """
     id: str
     name: str
-    duration_s: float
-    movements: list = field(default_factory=list)  # id ruchów, które mają w tej fazie zielone
+    duration_s: float                                  # czas zielonego [s]
+    movements: list = field(default_factory=list)      # id ruchów z zielonym światłem w tej fazie
+    yellow_s: Optional[float] = None                   # czas żółtego [s]
+    all_red_s: Optional[float] = None                  # czas „wszystkich czerwonych” [s]
+    conditional: Optional[list] = None                 # id ruchów warunkowych (jazda z ustąpieniem pierwszeństwa)
 
-""" Dane o sygnalizacji do wyświetlenia """
+    @property
+    def total_s(self) -> float:
+        """ Czas fazy: zielone oraz (jeśli moduł je podaje) żółte i „wszystkie czerwone”. """
+        return self.duration_s + (self.yellow_s or 0.0) + (self.all_red_s or 0.0)
+
+""" Dane o sygnalizacji do wyświetlenia. """
 @dataclass
 class SignalHeadView:
     id: str
@@ -199,7 +217,7 @@ class SignalHeadView:
 
 # ───────────────────────────── Porty (interfejsy modułów) ─────────────────────────────
 
-""" Uniwersalny port dla aktualizacji danych w GUI przy zmianie danych modułu """
+""" Uniwersalny port dla aktualizacji danych w GUI przy zmianie danych modułu. """
 
 class Port(ABC):
     available = True  # atrapy ustawiają False
@@ -322,7 +340,14 @@ class EnginePort(Port):
 """ Port dla sterowania do przesyłu danych do GUI """
 
 class ControlPort(Port):
-    """Sterowanie skrzyżowaniem: fazy świateł i stany sygnalizatorów."""
+    """ Sterowanie skrzyżowaniem: fazy świateł i stany sygnalizatorów. """
+
+    """
+    Możliwości modułu. GUI ukrywa kolumny i wyszarza listy, których moduł nie obsługuje.
+    Moduł, który je obsługuje, ustawia True i wypełnia odpowiednie pola PhaseView.
+    """
+    supports_yellow_all_red = False         # czasy żółtego i „wszystkich czerwonych” są podawane i edytowalne
+    supports_conditional    = False         # kierunki warunkowe wybiera użytkownik (inaczej wyznacza je moduł)
 
     @abstractmethod
     def signalized_nodes(self) -> list:
@@ -344,8 +369,13 @@ class ControlPort(Port):
     def remove_phase(self, node_id: str, phase_id: str): ...
 
     @abstractmethod
-    def update_phase(self, node_id: str, phase_id: str, name=None, duration_s=None, movements=None):
-        """Zmienia tylko te pola, które nie są None. Niedozwolona wartość → BackendError."""
+    def update_phase(self, node_id: str, phase_id: str, name=None, duration_s=None, movements=None,
+                     yellow_s=None, all_red_s=None, conditional=None):
+        """
+        Zmienia tylko te pola, które nie są None (listy ruchów podmieniają całą listę); duration_s to czas zielonego.
+        GUI przekazuje yellow_s, all_red_s i conditional wyłącznie, gdy moduł deklaruje odpowiednie supports_*.
+        Ruch nie może być jednocześnie zielony i warunkowy. Niedozwolona wartość → BackendError.
+        """
 
     @abstractmethod
     def signal_heads(self) -> list:

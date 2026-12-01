@@ -240,9 +240,12 @@ class DemoEngine(EnginePort):
                               ("Średnia prędkość", "36 km/h (dane na pokaz)")],
                              [Series("Średnia prędkość", "km/h", list(self._hist))])
 
-"""Sterowanie na pokaz: dwie fazy dla każdego skrzyżowania ze światłami, stany z czasu silnika."""
+""" Sterowanie na pokaz: fazy z czasami zielonego, żółtego i „wszystkich czerwonych” oraz kierunkami zielonymi i warunkowymi. """
 
 class DemoControl(ControlPort):
+    supports_yellow_all_red = True
+    supports_conditional = True
+
     def __init__(self, geometry, engine):
         super().__init__()
         self.g, self.e, self._ph = geometry, engine, {}
@@ -250,8 +253,11 @@ class DemoControl(ControlPort):
     def _list(self, node_id):
         if node_id not in self._ph:
             inc = [(i, r) for i, r in self.g.roads.items() if r["do"] == node_id]
-            self._ph[node_id] = [dict(id="P1", name="Droga główna", dur=30.0, mov=[i for i, r in inc if r["main"]]),
-                                 dict(id="P2", name="Droga poprzeczna", dur=20.0, mov=[i for i, r in inc if not r["main"]])]
+            self._ph[node_id] = [
+                dict(id="P1", name="Droga główna", green=25.0, yellow=3.0, red=2.0,
+                     mov=[i for i, r in inc if r["main"]], cond=[]),
+                dict(id="P2", name="Droga poprzeczna", green=15.0, yellow=3.0, red=2.0,
+                     mov=[i for i, r in inc if not r["main"]], cond=[])]
         return self._ph[node_id]
 
     def signalized_nodes(self):
@@ -261,48 +267,60 @@ class DemoControl(ControlPort):
         return [MovementView(i, f"Wlot z {r['od']}") for i, r in self.g.roads.items() if r["do"] == node_id]
 
     def phases(self, node_id):
-        return [PhaseView(p["id"], p["name"], p["dur"], list(p["mov"])) for p in self._list(node_id)]
+        return [PhaseView(p["id"], p["name"], p["green"], list(p["mov"]), p["yellow"], p["red"], list(p["cond"]))
+                for p in self._list(node_id)]
 
     def add_phase(self, node_id):
         lst = self._list(node_id)
         pid = _new_id("P", {p["id"] for p in lst})
-        lst.append(dict(id=pid, name=f"Faza {len(lst) + 1}", dur=20.0, mov=[]))
+        lst.append(dict(id=pid, name=f"Faza {len(lst) + 1}", green=15.0, yellow=3.0, red=2.0, mov=[], cond=[]))
         self.changed.emit()
 
     def remove_phase(self, node_id, phase_id):
         self._ph[node_id] = [p for p in self._list(node_id) if p["id"] != phase_id]
         self.changed.emit()
 
-    def update_phase(self, node_id, phase_id, name=None, duration_s=None, movements=None):
+    def update_phase(self, node_id, phase_id, name=None, duration_s=None, movements=None,
+                     yellow_s=None, all_red_s=None, conditional=None):
+        if duration_s is not None and duration_s <= 0:
+            raise BackendError("Czas zielonego musi być większy od zera.")
+        if any(t is not None and t < 0 for t in (yellow_s, all_red_s)):
+            raise BackendError("Czasy żółtego i „wszystkich czerwonych” nie mogą być ujemne.")
         for p in self._list(node_id):
-            if p["id"] == phase_id:
-                if name is not None:
-                    p["name"] = name
-                if duration_s is not None:
-                    p["dur"] = duration_s
-                if movements is not None:
-                    p["mov"] = list(movements)
+            if p["id"] != phase_id:
+                continue
+            mov = p["mov"] if movements is None else list(movements)
+            cond = p["cond"] if conditional is None else list(conditional)
+            if set(mov) & set(cond):
+                raise BackendError("Kierunek nie może być jednocześnie zielony i warunkowy.")
+            p.update(mov=mov, cond=cond)
+            for key, value in (("name", name), ("green", duration_s), ("yellow", yellow_s), ("red", all_red_s)):
+                if value is not None:
+                    p[key] = value
         self.changed.emit()
 
     def signal_heads(self):
         out = []
         for nid, _ in self.signalized_nodes():
             phases = self._list(nid)
-            cycle = sum(p["dur"] for p in phases) or 1.0
-            t, acc, cur, left = self.e.t % cycle, 0.0, None, 0.0
+            cycle = sum(p["green"] + p["yellow"] + p["red"] for p in phases) or 1.0
+            t, acc, cur, stage = self.e.t % cycle, 0.0, None, "red"
             for p in phases:
-                if t < acc + p["dur"]:
-                    cur, left = p, acc + p["dur"] - t
+                total = p["green"] + p["yellow"] + p["red"]
+                if t < acc + total:
+                    local = t - acc
+                    cur = p
+                    stage = "green" if local < p["green"] else "yellow" if local < p["green"] + p["yellow"] else "red"
                     break
-                acc += p["dur"]
+                acc += total
             n = self.g.nodes[nid]
             for m in self.movements(nid):
                 a = self.g.nodes[self.g.roads[m.id]["od"]]
                 dx, dy = a["x"] - n["x"], a["y"] - n["y"]
                 length = math.hypot(dx, dy) or 1.0
-                green = cur is not None and m.id in cur["mov"]
+                allowed = cur is not None and (m.id in cur["mov"] or m.id in cur["cond"])  # w demo warunkowe = zielone
                 out.append(SignalHeadView(f"{nid}-{m.id}", n["x"] + dx / length * 10, n["y"] + dy / length * 10,
-                                          ("yellow" if left < 2 else "green") if green else "red"))
+                                          stage if allowed else "red"))
         return out
 
 """Tworzy komplet atrap demonstracyjnych połączonych wspólnym stanem."""
