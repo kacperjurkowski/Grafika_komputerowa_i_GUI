@@ -17,15 +17,17 @@ from pathlib import Path
 import traci
 from traci.exceptions import FatalTraCIError, TraCIException
 
-from junctio.silnik.contracts import BackendError, EnginePort, Series, SimStatus, StatsSnapshot, VehicleView
+try:
+    from contracts import BackendError, EnginePort, Series, SimStatus, StatsSnapshot, VehicleView
+except ImportError:
+    from junctio.gui.src.contracts import BackendError, EnginePort, Series, SimStatus, StatsSnapshot, VehicleView
 
-MAX_KROKOW_NA_WYWOLANIE = 100   # zabezpieczenie: jedno advance() nie wykona więcej kroków
-PROBKA_CO_S = 1.0               # co ile s symulacji dopisujemy punkt do wykresów
-MAX_PUNKTOW_WYKRESU = 600       # tyle ostatnich punktów trzymamy
-SRODEK_POJAZDU = True           # SUMO podaje środek PRZODU pojazdu; True = przeliczamy na środek
+MAX_KROKOW_NA_WYWOLANIE = 100   #zabezpieczenie: jedno advance() nie wykona więcej kroków
+PROBKA_CO_S = 1.0               #co ile s symulacji dopisujemy punkt do wykresów
+MAX_PUNKTOW_WYKRESU = 600       #tyle ostatnich punktów trzymamy
+SRODEK_POJAZDU = True           #SUMO podaje środek PRZODU pojazdu; True = przeliczamy na środek
 
-# typ z pojazdy.add.xml -> (kind dla GUI, kolor lub None)
-# GUI zna dziś tylko "car" | "truck" | "bus", więc motocykl i rower wyróżniamy kolorem.
+# typ z pojazdy.add.xml(rodzaj dla GUI, kolor)
 TYPY = {
     "osobowy":  ("car",   None),
     "dlugi":    ("truck", None),
@@ -35,30 +37,31 @@ TYPY = {
 
 
 class SumoEngine(EnginePort):
-    def __init__(self, cfg):
+    def __init__(self, cfg, step_length: float | None = None):
         super().__init__()
         self._cfg = Path(cfg)
+        self._step_length = step_length
         self._speed = 1.0
         self._connected = False
         self._running = False
         self._reset_state()
 
-    # ------------------------------------------------------------------ połączenie
+    #połączenie
 
     def _reset_state(self):
-        self._acc = 0.0               # czas symulacji do "wykonania", zostaje między advance()
-        self._dt = 0.1                # krok SUMO, po starcie odczytany z konfiguracji
+        self._acc = 0.0#czas symulacji do "wykonania", zostaje między advance()
+        self._dt = 0.1#krok SUMO, po starcie odczytany z konfiguracji
         self._entered = 0
         self._left = 0
         self._next_sample = 0.0
-        self._avg_series = []         # [(t, średnia prędkość km/h)]
-        self._count_series = []       # [(t, liczba pojazdów)]
+        self._avg_series = []#[(t, średnia prędkość km/h)]
+        self._count_series = []#[(t, liczba pojazdów)]
 
     def _connect(self):
         self._reset_state()
         try:
-            traci.start(["sumo", "-c", str(self._cfg), "--no-step-log", "true", "--no-warnings", "true"])
-        except Exception as e:  # traci.start rzuca różne wyjątki (brak pliku, błąd konfiguracji...)
+            traci.start(["sumo", "-c", str(self._cfg), "--no-step-log", "true", "--no-warnings", "true", "--step-length", "0.033"])
+        except Exception as e:
             raise BackendError(f"Nie udało się uruchomić SUMO: {e}") from e
         self._connected = True
         self._dt = traci.simulation.getDeltaT()
@@ -85,7 +88,7 @@ class SumoEngine(EnginePort):
             self._disconnect()
             raise BackendError(f"Połączenie z SUMO zostało przerwane: {e}") from e
 
-    # ------------------------------------------------------------------ EnginePort
+    #EnginePort
 
     def check_ready(self) -> list:
         problemy = []
@@ -107,7 +110,7 @@ class SumoEngine(EnginePort):
 
     def reset(self):
         self._disconnect()
-        self._connect()               # nowe SUMO od t = 0, w pauzie
+        self._connect() #nowe SUMO od t = 0, w pauzie
         self.status_changed.emit()
 
     def step(self):
@@ -144,7 +147,6 @@ class SumoEngine(EnginePort):
             for vid in traci.vehicle.getIDList():
                 dlugosc = traci.vehicle.getLength(vid)
                 x, y = traci.vehicle.getPosition(vid)
-                # SUMO: 0° = północ, zgodnie z zegarem. Kontrakt: 0 rad = oś X, przeciwnie do zegara.
                 heading = math.radians(90.0 - traci.vehicle.getAngle(vid))
                 if SRODEK_POJAZDU:
                     x -= math.cos(heading) * dlugosc / 2
@@ -174,7 +176,7 @@ class SumoEngine(EnginePort):
                   Series("Pojazdy w sieci", "szt.", list(self._count_series))]
         return StatsSnapshot(summary, series)
 
-    # ------------------------------------------------------------------ wnętrze
+    #wnętrze
 
     def _krok_sumo(self):
         with self._guard():
