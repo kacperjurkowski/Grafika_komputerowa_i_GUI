@@ -1,0 +1,18 @@
+<routes>
+    <!-- Trasa A_to_B: przejazd z wlotu A na wlot B (np. North_to_South: z północy na południe). -->
+    <route id="North_to_South" edges="North_Center Center_South"/>
+    <route id="South_to_North" edges="South_Center Center_North"/>
+    <route id="West_to_East"   edges="West_Center Center_East"/>
+    <route id="East_to_West"   edges="East_Center Center_West"/>
+    <route id="North_to_East"  edges="North_Center Center_East"/>
+    <route id="West_to_North"  edges="West_Center Center_North"/>
+
+    <!-- typy (osobowy, dlugi, motocykl, rower) są w ../../pojazdy.add.xml -->
+    <flow id="f_osobowy_North_South"  type="osobowy"  route="North_to_South" begin="0" end="3600" vehsPerHour="300" departSpeed="max"/>
+    <flow id="f_osobowy_South_North"  type="osobowy"  route="South_to_North" begin="0" end="3600" vehsPerHour="300" departSpeed="max"/>
+    <flow id="f_osobowy_West_East"    type="osobowy"  route="West_to_East"   begin="0" end="3600" vehsPerHour="200" departSpeed="max"/>
+    <flow id="f_dlugi_South_North"    type="dlugi"    route="South_to_North" begin="0" end="3600" vehsPerHour="60"  departSpeed="max"/>
+    <flow id="f_motocykl_East_West"   type="motocykl" route="East_to_West"   begin="0" end="3600" vehsPerHour="60"  departSpeed="max"/>
+    <flow id="f_rower_West_North"     type="rower"    route="West_to_North"  begin="0" end="3600" vehsPerHour="60"/>
+    <flow id="f_osobowy_North_East"   type="osobowy"  route="North_to_East" begin="0" end="3600" vehsPerHour="100" departSpeed="max"/>
+</routes>
