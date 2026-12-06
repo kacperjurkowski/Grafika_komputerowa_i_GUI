@@ -35,6 +35,8 @@ QPushButton#btn:checked, QPushButton#primary    { background: $MAIN_TEXT; color:
 QToolButton#toggle                              { border: none; background: transparent; border-radius: 6px; }
 QToolButton#toggle:hover                        { background: $APP_BACKGROUND; }
 
+QToolButton#expand, QToolButton#expand:hover, QToolButton#expand:pressed { background: transparent; border: none; padding: 0; }
+
 QListWidget::item                               { padding: 6px 8px; border-radius: 6px; }
 QListWidget::item:selected                      { background: $APP_BACKGROUND; color: $MAIN_TEXT; }
 QSpinBox, QDoubleSpinBox, QComboBox             { background: $APP_BACKGROUND; border: 1px solid $FRAMES; border-radius: 6px; padding: 4px 6px; }
