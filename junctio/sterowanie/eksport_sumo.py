@@ -8,8 +8,10 @@ import warnings
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from junctio.model import Droga, Projekt, Wezel
+if TYPE_CHECKING:  # model tylko do podpowiedzi typów; kod działa z każdym obiektem o tych polach
+    from junctio.model import Droga, Projekt, Wezel
 
 # rodzaj węzła w modelu - typ węzła w SUMO
 TYP_WEZLA_SUMO = {
