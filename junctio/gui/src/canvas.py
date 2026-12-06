@@ -122,7 +122,7 @@ class Canvas(QWidget):
         if self.mode == "view":
             for h in self.session.heads:
                 p.setPen(QPen(QColor(COLORS.get("PANEL")), 1.5))
-                p.setBrush(QColor(COLORS.get("car")))          
+                p.setBrush(QColor(COLORS.get(h.state, COLORS["HELPER_TEXT"])))  # kolor wg stanu sygnalizatora
                 p.drawEllipse(self.pt(h.x, h.y), 5, 5)
             for v in self.session.vehicles:
                 self._vehicle(p, v)
