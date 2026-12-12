@@ -37,7 +37,7 @@ from traci.exceptions import FatalTraCIError, TraCIException
 try:
     from contracts import BackendError, ControlPort, MovementView, PhaseView, SignalHeadView
 except ImportError:   # poza GUI, np. testy uruchamiane z katalogu głównego repo
-    from junctio.gui.src.contracts import (BackendError, ControlPort, MovementView, PhaseView,
+    from junctio.contracts import (BackendError, ControlPort, MovementView, PhaseView,
                                            SignalHeadView)
 
 from .eksport_sumo import BladEksportu, droga_z_krawedzi

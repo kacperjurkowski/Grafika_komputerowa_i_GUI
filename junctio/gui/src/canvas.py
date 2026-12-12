@@ -13,9 +13,14 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
 # importy modelu danych
 
-from contracts import NODE, ROAD, ElementRef
+from junctio.contracts import NODE, ROAD, ElementRef
 from assets.theme import colors
 
 # Kolory należą do warstwy GUI; nieznane klucze dostają kolor domyślny.

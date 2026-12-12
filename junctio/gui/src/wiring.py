@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 # import funkcji budującej backend z hookami oraz atrap testowych
-from contracts  import Backend, ControlPort
+from junctio.contracts  import Backend, ControlPort
 from stubs      import NullControl, NullEngine, NullGeometry
 
 # Katalog główny repozytorium (src -> gui -> junctio -> repo). GUI startuje z junctio/gui/src, więc bez tego
@@ -18,26 +18,24 @@ from stubs      import NullControl, NullEngine, NullGeometry
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # Adapter ControlPort dostarczony przez Sterowanie: (moduł, klasa). Ścieżkę modułu trzeba dopasować do repozytorium.
-CONTROL_ADAPTER = ("junctio.sterowanie.port", "PortSterowania")
+CONTROL_ADAPTER = ("junctio.sterowanie.port_sterowania", "PortSterowania")
 
 # Nazwa atrybutu (albo metody) modułu Geometrii, który zwraca bieżący model projektu.
 # Adapter Sterowania liczy z niego ruchy, więc podstawiona Geometria musi go udostępniać.
 GEOMETRY_MODEL_ATTR = "projekt"
 
+# Przykładowe skrzyżowanie do obrazowania działania projektu
+USE_SAMPLE_PROJECT = True
 
 def _model_provider(geometry):
-    """ Zwraca funkcję dającą bieżący model projektu; adapter Sterowania woła ją przy każdej operacji. """
-    if not geometry.available:      # bez Geometrii nie ma modelu: pusty projekt = brak skrzyżowań ze światłami
+    if not geometry.available:
+        if USE_SAMPLE_PROJECT:
+            from junctio.sterowanie.przyklad import skrzyzowanie_4_wloty
+            przyklad = skrzyzowanie_4_wloty()
+            return lambda: przyklad
         pusty = SimpleNamespace(wezly=[], drogi=[])
         return lambda: pusty
-    if not hasattr(geometry, GEOMETRY_MODEL_ATTR):
-        raise TypeError(f"Geometria musi udostępniać bieżący model projektu jako „{GEOMETRY_MODEL_ATTR}” "
-                        f"(atrybut albo metodę) – patrz GEOMETRY_MODEL_ATTR w wiring.py.")
-
-    def model():
-        value = getattr(geometry, GEOMETRY_MODEL_ATTR)
-        return value() if callable(value) else value
-    return model
+    ...
 
 
 def _load_control(geometry) -> ControlPort:
@@ -74,4 +72,6 @@ def create_backend(demo=False) -> Backend:
     geometry    = NullGeometry()
     engine      = NullEngine()
     control     = _load_control(geometry)       # po podstawieniu Geometrii adapter dostaje jej model projektu
+    if hasattr(control, "zapisz") and hasattr(control, "wczytaj"):   # NullControl ich nie ma
+        geometry.register_section("sterowanie", control.zapisz, control.wczytaj)
     return Backend(geometry, engine, control)

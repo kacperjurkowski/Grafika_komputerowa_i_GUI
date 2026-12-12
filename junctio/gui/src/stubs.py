@@ -3,7 +3,7 @@
 """
 
 # importy portów dla modułów
-from contracts import (NONE, BackendError, ControlPort, DocumentInfo, EnginePort, GeometryPort, Scene,
+from junctio.contracts import (NONE, BackendError, ControlPort, DocumentInfo, EnginePort, GeometryPort, Scene,
                        SimStatus, StatsSnapshot)
 
 

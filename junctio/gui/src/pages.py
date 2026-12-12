@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QFram
 # importy modułów GUI, modeli danych, portów modułów backend 
 
 from canvas import Canvas
-from contracts import NODE, ROAD, ElementRef
+from junctio.contracts import NODE, ROAD, ElementRef
 from ui_common import LinePlot, PropertyForm, label, tool_button
 
 """Wspólny szkielet strony: tytuł i (opcjonalnie) pasek informujący o niepodłączonym module."""

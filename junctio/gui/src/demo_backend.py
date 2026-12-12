@@ -13,7 +13,7 @@ from pathlib import Path
 
 # importy portów modułów i modeli danych
 
-from contracts import (NODE, NONE, ROAD, Backend, BackendError, ControlPort, DocumentInfo, ElementRef,
+from junctio.contracts import (NODE, NONE, ROAD, Backend, BackendError, ControlPort, DocumentInfo, ElementRef,
                        EnginePort, GeometryPort, MovementView, NodeView, PhaseView, PropertyField, RoadView,
                        Scene, Series, SignalHeadView, SimStatus, StatsSnapshot, VehicleView)
 
