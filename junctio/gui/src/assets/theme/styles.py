@@ -18,8 +18,8 @@ QLabel#brand                { font-family: "$FONT_SEMIBOLD"; font-size: 18px; fo
 QLabel#section              { color: $HELPER_TEXT; font-size: 12px; padding-left: 12px; }
 QLabel#muted                { color: $HELPER_TEXT; }
 QLabel#small                { color: $HELPER_TEXT; font-size: 12px; }
-QLabel#title                { font-family: "$FONT_SEMIBOLD"; font-size: 22px; font-weight: 600; }
-QLabel#h                    { font-family: "$FONT_SEMIBOLD"; font-size: 14px; font-weight: 600; }
+QLabel#title                { font-family: $FONT_SEMIBOLD; font-size: 22px; font-weight: 600; }
+QLabel#h                    { color: $MAIN_TEXT; font-family: "$FONT_SEMIBOLD"; font-size: 14px; font-weight: 600; }
 QFrame#line                 { background: $LINES; }
 QFrame#card                 { background: $APP_BACKGROUND; border-radius: 10px; }
 QFrame#fileicon             { background: $PANEL; border-radius: 10px; }
@@ -34,6 +34,11 @@ QPushButton#btn:checked, QPushButton#primary    { background: $MAIN_TEXT; color:
 
 QToolButton#toggle                              { border: none; background: transparent; border-radius: 6px; }
 QToolButton#toggle:hover                        { background: $APP_BACKGROUND; }
+
+QToolButton#expand, QToolButton#expand:hover, QToolButton#expand:pressed { background: transparent; border: none; padding: 0; }
+
+QComboBox#ddlist {color: $MAIN_TEXT}
+QListView {color: $MAIN_TEXT}
 
 QListWidget::item                               { padding: 6px 8px; border-radius: 6px; }
 QListWidget::item:selected                      { background: $APP_BACKGROUND; color: $MAIN_TEXT; }

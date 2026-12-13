@@ -8,7 +8,7 @@ from datetime                   import datetime
 
 from PySide6.QtCore             import QObject, QTimer, Signal
 
-from contracts  import (NODE, NONE, ROAD, BackendError, DocumentInfo, ElementRef, Scene, SimStatus,
+from junctio.contracts  import (NODE, NONE, ROAD, BackendError, DocumentInfo, ElementRef, Scene, SimStatus,
                        StatsSnapshot)
 
 _FAIL = object()

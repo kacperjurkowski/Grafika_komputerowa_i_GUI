@@ -13,9 +13,14 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
 # importy modelu danych
 
-from contracts import NODE, ROAD, ElementRef
+from junctio.contracts import NODE, ROAD, ElementRef
 from assets.theme import colors
 
 # Kolory należą do warstwy GUI; nieznane klucze dostają kolor domyślny.
@@ -122,7 +127,7 @@ class Canvas(QWidget):
         if self.mode == "view":
             for h in self.session.heads:
                 p.setPen(QPen(QColor(COLORS.get("PANEL")), 1.5))
-                p.setBrush(QColor(COLORS.get("car")))          
+                p.setBrush(QColor(COLORS.get(h.state, COLORS["HELPER_TEXT"])))  # kolor wg stanu sygnalizatora
                 p.drawEllipse(self.pt(h.x, h.y), 5, 5)
             for v in self.session.vehicles:
                 self._vehicle(p, v)

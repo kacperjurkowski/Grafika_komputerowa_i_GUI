@@ -235,7 +235,16 @@ class GeometryPort(Port):
 
     def __init__(self):
         super().__init__()
-        self.loaded = Observable()  # podmieniono cały projekt (nowy / otwarty); emit() po new_project i open_project
+        self.loaded = Observable()
+        self._sections = {}   # {klucz: (zapisz, wczytaj)}
+
+    def register_section(self, key: str, save, load):
+        """Dodatkowa sekcja pliku projektu należąca do innego modułu (np. fazy świateł).
+        Zapis:  dane[key] = save()
+        Odczyt: load(dane.get(key))   (None, gdy w pliku nie ma sekcji)
+        Nowy projekt: load(None)
+        """
+        self._sections[key] = (save, load)
 
     # --- projekt (dokument) ---
     @abstractmethod

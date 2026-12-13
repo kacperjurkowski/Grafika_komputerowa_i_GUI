@@ -106,7 +106,7 @@ class Sidebar(QWidget):
         v.setContentsMargins(0, 12, 0, 25)
         v.setSpacing(0)
 
-        head = QHBoxLayout()
+        self.head = head = QHBoxLayout()
         head.setSpacing(12)
 
         self.logo = QLabel()
@@ -116,7 +116,7 @@ class Sidebar(QWidget):
 
         self.brand = label("Junctio", "brand")
 
-        # przycisk zwijania/rozwijania panelu; klucz "panel" z ICONS, a gdy go brak – plik Zwijacz.svg
+        # przycisk zwijania panelu (widoczny tylko w trybie rozwiniętym)
         self.toggle_btn = tb = QToolButton()
         tb.setObjectName("toggle")
         toggle_path = icon_path("panel", fallback="Zwijacz.svg")
@@ -126,8 +126,23 @@ class Sidebar(QWidget):
         tb.setFixedSize(34, 34)
         tb.setCursor(Qt.PointingHandCursor)
         tb.clicked.connect(self.toggle)
-        for w in (self.logo, self.brand):
-            head.addWidget(w)
+
+        # strzałka rozwijająca panel -> po prawej stronie logo przy zwiniętym pasku
+        self.expand_btn = eb = QToolButton()
+        eb.setObjectName("expand")
+        expand_path = icon_path("arrow")
+        if expand_path:
+            eb.setIcon(QIcon(expand_path))
+        eb.setIconSize(QSize(16, 16))
+        eb.setFixedSize(20, 34)
+        eb.setCursor(Qt.PointingHandCursor)
+        eb.clicked.connect(self.toggle)
+        eb.hide()
+
+        # kolejność ma znaczenie -> strzałka stoi bezpośrednio za logo
+        head.addWidget(self.logo)
+        head.addWidget(eb)
+        head.addWidget(self.brand)
         head.addStretch()
         head.addWidget(tb)
         v.addLayout(head)
@@ -221,8 +236,16 @@ class Sidebar(QWidget):
 
     def toggle(self):
         compact = self.width() > 100
-        self.setFixedWidth(52 if compact else 254)
-        for w in (self.logo, self.brand, self.card_txt, *self.sections):
+        self.setFixedWidth(60 if compact else 254)
+        self.head.setSpacing(8 if compact else 12)
+
+        for w in (self.brand, self.card_txt, *self.sections):
             w.setVisible(not compact)
+
+        # zwinięty: logo + strzałka obok siebie; rozwinięty: logo + napis + przycisk zwijania
+        self.toggle_btn.setVisible(not compact)
+        self.expand_btn.setVisible(compact)
+        self.head.setSpacing(0 if compact else 12)
+
         for it in (*self.items, *self.bottom):
             it.compact(compact)

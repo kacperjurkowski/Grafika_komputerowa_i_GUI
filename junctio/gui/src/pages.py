@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QFram
 # importy modułów GUI, modeli danych, portów modułów backend 
 
 from canvas import Canvas
-from contracts import NODE, ROAD, ElementRef
+from junctio.contracts import NODE, ROAD, ElementRef
 from ui_common import LinePlot, PropertyForm, label, tool_button
 
 """Wspólny szkielet strony: tytuł i (opcjonalnie) pasek informujący o niepodłączonym module."""
@@ -164,6 +164,7 @@ class PhasesPage(QWidget):
         top.setSpacing(8)
         top.addWidget(label("Skrzyżowanie:", "h"))
         self.combo = QComboBox()
+        self.combo.setObjectName("ddlist")
         self.combo.setMinimumWidth(200)
         self.combo.currentIndexChanged.connect(lambda _: None if self._busy else self._fill())
         top.addWidget(self.combo)
@@ -372,6 +373,7 @@ class SimulationPage(QWidget):
         bar.addSpacing(12)
         bar.addWidget(label("Prędkość:", "h"))
         self.speed = QComboBox()
+        self.speed.setObjectName("ddlist")
         for sp in self.SPEEDS:
             self.speed.addItem(f"{sp:g}×", sp)
         self.speed.setCurrentIndex(self.SPEEDS.index(1.0))

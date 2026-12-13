@@ -13,4 +13,5 @@ ICONS = {
     "help"      : "./junctio/gui/images/icons/Pomoc.svg",
     "file"      : "./junctio/gui/images/icons/Plik.svg",
     "panel"     : "./junctio/gui/images/icons/Zwijacz.svg",
+    "arrow"     : "./junctio/gui/images/icons/Rozwijacz.svg"
 }
