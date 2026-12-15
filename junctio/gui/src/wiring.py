@@ -12,10 +12,13 @@ from types import SimpleNamespace
 # import funkcji budującej backend z hookami oraz atrap testowych
 from junctio.contracts  import Backend, ControlPort
 from stubs      import NullControl, NullEngine, NullGeometry
+from junctio.silnik.EnginePort import SumoEngine
 
 # Katalog główny repozytorium (src -> gui -> junctio -> repo). GUI startuje z junctio/gui/src, więc bez tego
 # Python nie znalazłby pakietu `junctio` z modułami Sterowania.
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+SUMO_CFG = REPO_ROOT / "junctio/silnik/przyklad/skrzyzowanie_4_wloty/skrzyzowanie_4_wloty.sumocfg"
 
 # Adapter ControlPort dostarczony przez Sterowanie: (moduł, klasa). Ścieżkę modułu trzeba dopasować do repozytorium.
 CONTROL_ADAPTER = ("junctio.sterowanie.port_sterowania", "PortSterowania")
@@ -70,7 +73,7 @@ def create_backend(demo=False) -> Backend:
         return create_demo_backend()
 
     geometry    = NullGeometry()
-    engine      = NullEngine()
+    engine      = SumoEngine(SUMO_CFG, step_length=0.1)
     control     = _load_control(geometry)       # po podstawieniu Geometrii adapter dostaje jej model projektu
     if hasattr(control, "zapisz") and hasattr(control, "wczytaj"):   # NullControl ich nie ma
         geometry.register_section("sterowanie", control.zapisz, control.wczytaj)

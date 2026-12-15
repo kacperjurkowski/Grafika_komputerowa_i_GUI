@@ -20,7 +20,7 @@ from traci.exceptions import FatalTraCIError, TraCIException
 try:
     from contracts import BackendError, EnginePort, Series, SimStatus, StatsSnapshot, VehicleView
 except ImportError:
-    from junctio.gui.src.contracts import BackendError, EnginePort, Series, SimStatus, StatsSnapshot, VehicleView
+    from junctio.contracts import BackendError, EnginePort, Series, SimStatus, StatsSnapshot, VehicleView
 
 MAX_KROKOW_NA_WYWOLANIE = 100   #zabezpieczenie: jedno advance() nie wykona więcej kroków
 PROBKA_CO_S = 1.0               #co ile s symulacji dopisujemy punkt do wykresów
